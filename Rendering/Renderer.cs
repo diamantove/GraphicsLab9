@@ -48,6 +48,7 @@ public sealed class Renderer
         var transformed = new Mesh(mesh.Vertices.ToArray(),
             mesh.Faces.Select(face => new Face(face.Indices, face.UV)).ToArray());
         transformed.Transform(transform);
+        transformed.TransformVertexNormals(transform);
         Vec3[] positions = transformed.Vertices;
         Vec3[] normals = transformed.Normals;
         Vec3 viewLight = view.Transform(light);

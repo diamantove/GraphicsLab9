@@ -9,21 +9,20 @@ public sealed record Face(int[] Indices, Vec3[] UV)
     public void CreateNormal(IReadOnlyList<Vec3> vertices)
     {
         Vec3 a = vertices[Indices[0]];
+        
         Normal = new Vec3();
         for (int i = 1; i < Indices.Length - 1; i++)
         {
-            Vec3 normal = Vec3.Cross(vertices[Indices[i]] - a, vertices[Indices[i + 1]] - a);
-            if (normal.Length > 1e-12)
+            Vec3 n = Vec3.Cross(vertices[Indices[i]] - a, vertices[Indices[i + 1]] - a);
+            if (n.Length > 1e-12)
             {
-                Normal = normal.Normalized();
+                Normal = n.Normalized();
                 break;
             }
         }
     }
 
-    // Принимает уже готовую обратную транспонированную матрицу.
-    public void TransformNormal(Matrix4 matrix)
-    {
+    public void TransformNormal(Matrix4 matrix) { 
         Normal = matrix.TransformDirection(Normal).Normalized();
     }
 }
@@ -55,16 +54,24 @@ public sealed class Mesh
 
     public void Transform(Matrix4 matrix)
     {
-        // Нормали преобразуются тем же способом, что и в лабораторной 8.
-        Matrix4 normalMatrix = Matrix4.Inverse(Matrix4.Transpose(matrix));
-        for (int i = 0; i < Vertices.Length; i++)
-            Vertices[i] = matrix.Transform(Vertices[i]);
+        Vec3[] points = Vertices.Select(matrix.Transform).ToArray();
+        if (points.Any(p => !p.IsFinite || Math.Max(Math.Abs(p.X), Math.Max(Math.Abs(p.Y), Math.Abs(p.Z))) > 1e6))
+            throw new ArgumentException("Слишком большие координаты модели (предел 10⁶).");
+        for (int i = 0; i < points.Length; i++)
+            Vertices[i] = points[i];
 
-        foreach (Face face in Faces)
-            face.TransformNormal(normalMatrix);
+        //Обновить нормали при помощи матриц
+        Matrix4 m = Matrix4.Inverse(Matrix4.Transpose(matrix));
+        foreach (Face face in Faces) {            
+            face.TransformNormal(m);
+        }
+    }
 
-        // Дополнение лабораторной 9: преобразование сглаженных нормалей вершин.
+    // Дополнение 9-й лабораторной; Mesh.Transform выше перенесён из 8-й без изменений.
+    public void TransformVertexNormals(Matrix4 matrix)
+    {
+        Matrix4 m = Matrix4.Inverse(Matrix4.Transpose(matrix));
         for (int i = 0; i < Normals.Length; i++)
-            Normals[i] = normalMatrix.TransformDirection(Normals[i]).Normalized();
+            Normals[i] = m.TransformDirection(Normals[i]).Normalized();
     }
 }
