@@ -5,7 +5,7 @@ using Lab9.Geometry;
 
 namespace Lab9.Rendering;
 
-public enum RenderMode
+public enum RenderMode 
 {
     Gouraud,
     PhongToon,
@@ -16,8 +16,7 @@ public sealed class Renderer
 {
     private readonly Matrix4 view = Matrix4.Rotation(0, 20) * Matrix4.Rotation(1, -30);
 
-    private readonly record struct RasterVertex(
-        double X, double Y, Vec3 Position, Vec3 Normal, Vec3 Color, Vec3 UV)
+    private readonly record struct RasterVertex(double X, double Y, Vec3 Position, Vec3 Normal, Vec3 Color, Vec3 UV)
     {
         public static RasterVertex Lerp(RasterVertex a, RasterVertex b, double t) => new(
             a.X + (b.X - a.X) * t,
@@ -45,17 +44,19 @@ public sealed class Renderer
         }
 
         Matrix4 transform = view * model;
-        Vec3[] positions = mesh.Vertices.Select(transform.Transform).ToArray();
-        Vec3[] normals = mesh.Normals.Select(transform.TransformNormal).ToArray();
+        // Преобразуем копию, чтобы исходная модель не менялась между кадрами.
+        var transformed = new Mesh(mesh.Vertices.ToArray(),
+            mesh.Faces.Select(face => new Face(face.Indices, face.UV)).ToArray());
+        transformed.Transform(transform);
+        Vec3[] positions = transformed.Vertices;
+        Vec3[] normals = transformed.Normals;
         Vec3 viewLight = view.Transform(light);
         double scale = Math.Min(width, height) / 6.0;
 
-        foreach (Face face in mesh.Faces)
+        foreach (Face face in transformed.Faces)
         {
             int[] indices = face.Indices;
-            Vec3 faceNormal = Vec3.Cross(positions[indices[1]] - positions[indices[0]],
-                positions[indices[2]] - positions[indices[0]]);
-            if (faceNormal.Z <= 1e-12)
+            if (face.Normal.Z <= 1e-12)
                 continue;
 
             var polygon = new RasterVertex[indices.Length];
